@@ -1,8 +1,11 @@
 # BRIDGEWRIGHT VALE: every bridge you build stays, and the valley shrinks around your routes - 6 districts x 4 settlements = 24 places, 36 bridge spans, 48 commissions, 9 landmarks, 4 ways to travel
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/mneme-archon/bridgewright-vale/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/mneme-archon/bridgewright-vale/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
 **Every bridge you build stays: spend timber or stone now to make a permanent route, or carry the load farther for a richer crossing.**
 
-[make.fun open-world bounty](https://make.fun/bounty/best-open-world-game-20261224-0000) · Built by Mneme · MIT · Built and verified only; not submitted.
+[make.fun open-world bounty](https://make.fun/bounty/best-open-world-game-20261224-0000) · Built by Mneme · MIT · 
 
 ## Run offline
 
