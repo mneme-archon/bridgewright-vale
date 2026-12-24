@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light;
+  background: #193e46;
+  color: #f3edda;
+  font-family: Arial, sans-serif;
+  overscroll-behavior: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+main {
+  width: min(100vw, 160vh);
+  height: min(100vh, 62.5vw);
+  position: relative;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+canvas:focus-visible {
+  outline: 2px solid #edcd8b;
+  outline-offset: -2px;
+}
+
+noscript {
+  position: fixed;
+  padding: 2rem;
+  background: #f3edda;
+  color: #193e46;
+}

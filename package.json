@@ -1,0 +1,11 @@
+{
+  "name": "bridgewright-vale",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/rules.mjs",
+    "serve": "node serve.ts",
+    "build": "node main.ts"
+  }
+}
