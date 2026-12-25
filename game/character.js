@@ -1,196 +1,90 @@
-// The bridgewright's tailored model and close-camera visibility rules.
-// All surfaces still enter the software renderer's ordinary painter queue.
 import { Renderer as ValleyRenderer } from './render.js';
-import { distance, terrainHeight, nearestPlace, nearbySpan, randomGenerator } from './world.js';
+import { distance } from './world.js';
 
+// Camera-facing, hand-cut surfaces: a readable portrait without image assets.
 export class Renderer extends ValleyRenderer {
   beam(a, b, width, color, height = width) {
-    // Long road ribbons must be split: their average depth must not cover
-    // a nearby actor with a distant piece of the same polygon.
-    const length = Math.hypot(b.x - a.x, b.z - a.z);
-    const pieces = Math.max(1, Math.ceil(length / 7));
-    for (let i = 0; i < pieces; i++) {
-      const t = i / pieces;
-      const u = (i + 1) / pieces;
-      const p = {
-        x: a.x + (b.x - a.x) * t,
-        y: a.y + (b.y - a.y) * t,
-        z: a.z + (b.z - a.z) * t,
-      };
-      const q = {
-        x: a.x + (b.x - a.x) * u,
-        y: a.y + (b.y - a.y) * u,
-        z: a.z + (b.z - a.z) * u,
-      };
-      super.beam(p, q, width, color, height);
-    }
+    const pieces = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 6));
+    const at = t => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+    for (let i = 0; i < pieces; i++) super.beam(at(i / pieces), at((i + 1) / pieces), width, color, height);
   }
 
-  ground(state) {
-    super.ground(state);
-    const random = randomGenerator(state.seed + 37);
-    for (let i = 0; i < 260; i++) {
-      const x = random() * 470 - 60;
-      const z = random() * 720 - 60;
-      const y = terrainHeight(x, z);
-      if (distance({ x, z }, state.player) > 230) continue;
-      const near = nearestPlace({ x, z });
-      if (y > 2 && near.distance > 24 && !nearbySpan({ x, z }, 7)) {
-        const size = 0.7 + random() * 1.5;
-        this.cone(x, y, z, size, size * 1.4, '#929d82', 5);
-        this.cone(x + size, y, z + 0.6, size * 0.7, size, '#a3ac8d', 5);
-      } else if (y < -5 && y > -14) {
-        for (let reed = 0; reed < 3; reed++) {
-          const tip = 2 + random() * 2;
-          this.line(
-            { x: x + reed * 0.6, y: -9.5, z },
-            { x: x + reed * 0.6 + 0.3, y: -9.5 + tip, z: z + 0.2 },
-            '#8b9f6d',
-            1.3,
-          );
-        }
-      }
-    }
-  }
+  ground(state) { super.ground(state); }
 
   house(x, z, size, color, night, variant) {
-    // Houses never stand between the chase lens and the player's silhouette.
-    // The full settlement still exists in survey view and on approach.
-    if (!this.state.camera.survey && distance({ x, z }, this.state.player) < 34) return;
+    if (!this.state.camera.survey && distance({ x, z }, this.state.player) < 42) return;
     super.house(x, z, size, color, night, variant);
   }
 
-  landmark(landmark, state) {
-    super.landmark(landmark, state);
-    const label = this.labels.find((item) => item.title === landmark.name);
-    if (label && landmark.type === 'beacon') {
-      // The beacon's roof can reach above the frame. Pin its sign to the shaft.
-      label.y = Math.max(terrainHeight(landmark.x, landmark.z), 6) + 20;
-    }
-  }
+  landmark(landmark, state) { super.landmark(landmark, state); }
 
   person(position, coat, time, scale = 1, load = false) {
-    if (scale < 1.4) {
-      super.person(position, coat, time, scale, load);
-      return;
-    }
-    this.bridgewright(position, time, scale, load);
+    if (scale < 1.4) super.person(position, coat, time, scale, load);
+    else this.bridgewright(position, time, scale, load);
   }
 
   bridgewright(position, time, scale, load) {
-    const s = scale * 1.08;
-    const eye = this.camera.eye;
-    const dx = eye.x - position.x;
-    const dz = eye.z - position.z;
+    const s = scale;
+    const dx = this.camera.eye.x - position.x, dz = this.camera.eye.z - position.z;
     const length = Math.hypot(dx, dz) || 1;
     const front = { x: dx / length, z: dz / length };
     const right = { x: front.z, z: -front.x };
-    const local = (x, y, z) => ({
-      x: position.x + (right.x * x + front.x * z) * s,
-      y: position.y + y * s,
-      z: position.z + (right.z * x + front.z * z) * s,
-    });
-    const poly = (points, color, stroke = '#243f43', width = 0.8) => {
-      this.polygon(points.map(([x, y, z]) => local(x, y, z)), color, stroke, width);
+    const local = (x, y, z = 0) => ({ x: position.x + (right.x * x + front.x * z) * s, y: position.y + y * s, z: position.z + (right.z * x + front.z * z) * s });
+    const poly = (coords, color, z = 0, stroke = '#294d46', width = 1) => this.polygon(coords.map(([x, y]) => local(x, y, z)), color, stroke, width);
+    const ellipse = (x, y, rx, ry, color, z = 0, stroke = '#294d46') => poly(Array.from({ length: 18 }, (_, i) => [x + Math.cos(i / 18 * Math.PI * 2) * rx, y + Math.sin(i / 18 * Math.PI * 2) * ry]), color, z, stroke);
+    const stripe = (coords, color, z = 0, width = 1.5) => {
+      for (let i = 1; i < coords.length; i++) this.line(local(...coords[i - 1], z), local(...coords[i], z), color, width);
     };
-    const block = (x, y, z, w, h, d, colors) => {
-      const left = x - w / 2;
-      const rightEdge = x + w / 2;
-      const back = z - d / 2;
-      const forward = z + d / 2;
-      const top = y + h;
-      const [face, side, cap] = Array.isArray(colors) ? colors : [colors, colors, colors];
-      poly([
-        [left, y, forward],
-        [rightEdge, y, forward],
-        [rightEdge, top, forward],
-        [left, top, forward],
-      ], face);
-      poly([
-        [left, y, back],
-        [left, y, forward],
-        [left, top, forward],
-        [left, top, back],
-      ], side);
-      poly([
-        [rightEdge, y, forward],
-        [rightEdge, y, back],
-        [rightEdge, top, back],
-        [rightEdge, top, forward],
-      ], side);
-      poly([
-        [left, top, back],
-        [left, top, forward],
-        [rightEdge, top, forward],
-        [rightEdge, top, back],
-      ], cap);
-    };
-    const walking = this.state.player.moving;
-    const swing = walking ? Math.sin(time * 7) * 0.6 : 0;
-    this.disc(position.x, position.y + 0.15, position.z, 3.7, '#526e58');
+    const swing = this.state.player.moving ? Math.sin(time * 7) * 0.45 : 0;
+    this.disc(position.x, position.y + 0.12, position.z, 4.2 * s, '#557657');
 
-    // Broad boots, turned-up trouser cuffs, and two independent walking legs.
-    block(-0.83, 0.2, 0.4 + swing, 1.35, 0.9, 2.1, ['#374c47', '#293f3f', '#51635b']);
-    block(0.83, 0.2, 0.4 - swing, 1.35, 0.9, 2.1, ['#374c47', '#293f3f', '#51635b']);
-    block(-0.8, 1, swing, 1.05, 2.2, 1.25, ['#496966', '#324e4e', '#5e7e74']);
-    block(0.8, 1, -swing, 1.05, 2.2, 1.25, ['#496966', '#324e4e', '#5e7e74']);
-    block(-0.8, 1, swing + 0.04, 1.1, 0.36, 1.32, '#87997e');
-    block(0.8, 1, -swing + 0.04, 1.1, 0.36, 1.32, '#87997e');
-
-    // The pack sits behind the shoulders: the coat and face remain legible.
     if (load) {
-      block(0.7, 3.1, -1.6, 4.2, 3.8, 2.2, ['#9b7d4f', '#796b47', '#bea16b']);
+      poly([[-1.9, 3.1], [2.7, 3.1], [2.9, 7.6], [-1.8, 7.8]], '#987b4e', -1.4);
       for (let i = 0; i < 4; i++) {
-        block(0.5 + i * 0.68, 4.6, -1.8, 0.55, 5 + i % 2 * 0.7, 0.7, ['#cbb17c', '#a28959', '#e3c996']);
+        const x = 0.4 + i * 0.68, top = 10.1 + i % 2 * 0.8;
+        poly([[x, 5], [x + 0.54, 5], [x + 0.54, top], [x, top + 0.1]], '#e2c48a', -1.2);
+        stripe([[x + 0.15, 6], [x + 0.15, top - 0.3]], '#ab8c56', -1.1, 1);
       }
-      block(1.4, 6.1, -0.55, 3.2, 0.48, 0.3, '#58644b');
+      poly([[0.3, 6.5], [3.1, 6.5], [3.1, 7], [0.3, 7]], '#55705a', -0.9);
     }
-
-    // A fitted ochre coat has a flared hem, dark seams, and a brass buckle.
-    poly([
-      [-2, 2.7, 1.1],
-      [2, 2.7, 1.1],
-      [1.65, 6.7, 0.9],
-      [-1.65, 6.7, 0.9],
-    ], '#d1a05b', '#40564c', 1.1);
-    poly([
-      [-2, 2.7, 1.1],
-      [-1.75, 2.7, -0.9],
-      [-1.6, 6.7, -0.8],
-      [-1.65, 6.7, 0.9],
-    ], '#ac8049');
-    poly([
-      [2, 2.7, 1.1],
-      [1.75, 2.7, -0.9],
-      [1.6, 6.7, -0.8],
-      [1.65, 6.7, 0.9],
-    ], '#b58a50');
-    block(0, 3.7, 1.14, 3.8, 0.48, 0.16, '#6f6346');
-    block(0.1, 3.69, 1.3, 0.7, 0.5, 0.14, '#d9bf7b');
-    block(0.05, 4.5, 1.12, 0.14, 1.7, 0.1, '#a37b45');
-    block(-1.2, 4.2, 1.15, 0.8, 0.62, 0.12, '#b0864c');
-    block(1.1, 4.2, 1.15, 0.8, 0.62, 0.12, '#b0864c');
-
-    // One hand rests by a lit work lantern; the other balances the load.
-    block(-2.05, 3.8, 0.1 - swing, 0.8, 2.6, 1, ['#c49554', '#a77e47', '#d7ae69']);
-    block(2.05, 4, 0.1 + swing, 0.8, 2.5, 1, ['#c49554', '#a77e47', '#d7ae69']);
-    block(-2.05, 3.05, 0.2 - swing, 0.7, 0.85, 0.85, '#dfb17f');
-    block(2.05, 3.25, 0.2 + swing, 0.7, 0.85, 0.85, '#dfb17f');
-    block(-2.3, 1.7, 0.4, 1.05, 1.35, 1.05, ['#efcc7f', '#c99a51', '#f7dda0']);
-    block(-2.3, 1.55, 0.4, 1.22, 0.2, 1.2, '#405951');
-    block(-2.3, 3.05, 0.4, 1.22, 0.2, 1.2, '#405951');
-
-    // A weathered face, russet scarf, broad brim and a distinctive brass pin.
-    block(0, 6.4, 0, 1.3, 0.8, 1.3, '#ba8a5d');
-    block(0, 6.55, 0.2, 2.8, 0.68, 2, '#b65f3f');
-    block(1.05, 5.55, 1, 0.7, 1.5, 0.24, '#c16e44');
-    block(0, 7.15, 0.15, 1.9, 1.8, 1.65, ['#e0b282', '#bf9065', '#dfb381']);
-    block(-0.5, 7.9, 1.02, 0.18, 0.23, 0.12, '#304d48');
-    block(0.5, 7.9, 1.02, 0.18, 0.23, 0.12, '#304d48');
-    block(0.03, 7.45, 1.06, 0.7, 0.15, 0.13, '#8e6c51');
-    block(0, 8.82, 0, 4.7, 0.38, 3.6, ['#416557', '#304c45', '#769373']);
-    block(0, 9.2, -0.1, 2.75, 1.2, 2.45, ['#547663', '#3c5c50', '#7b9975']);
-    block(0, 9.22, 1.16, 2.8, 0.28, 0.13, '#b89554');
-    block(0.77, 9.23, 1.27, 0.35, 0.4, 0.16, '#efce7c');
+    // Curved boot and sleeve outlines soften the low-poly world silhouette.
+    for (const side of [-1, 1]) {
+      const x = side * 0.8, step = side * swing;
+      poly([[x - 0.6, 0.6 + step], [x + 0.6, 0.6 + step], [x + 0.5, 3.5], [x - 0.5, 3.5]], '#3e6861', 0.2);
+      poly([[x - 0.7, 0.15 + step], [x + 0.8, 0.15 + step], [x + 0.8, 0.65 + step], [x + 0.4, 1.1 + step], [x - 0.6, 1.1 + step]], '#2c4842', 0.7);
+      stripe([[x - 0.6, 0.3 + step], [x + 0.7, 0.3 + step]], '#b8ad7e', 0.75, 1.5);
+    }
+    poly([[-2.1, 2.8], [2.1, 2.8], [1.8, 6.4], [1.1, 7.1], [-1.1, 7.1], [-1.8, 6.4]], '#e4b565', 0.5, '#355b4c', 1.5);
+    poly([[-2.1, 2.8], [-1.4, 2.8], [-1.25, 6.9], [-1.8, 6.4]], '#ba8847', 0.56, null);
+    for (const side of [-1, 1]) {
+      poly([[side * 1.5, 6.5], [side * 2.1, 6.6], [side * 2.6, 5.5], [side * 2.4, 3.7], [side * 1.7, 3.8]], '#ce9a51', 0.6);
+      ellipse(side * 2.1, 3.5 + side * swing * 0.2, 0.4, 0.55, '#edc297', 0.8);
+      stripe([[side * 1.2, 6.6], [side * 1.1, 4]], '#66714c', 0.8, 4);
+    }
+    poly([[-2, 3.8], [2, 3.8], [2, 4.2], [-2, 4.2]], '#6f6442', 0.9);
+    poly([[-0.3, 3.75], [0.4, 3.75], [0.4, 4.25], [-0.3, 4.25]], '#f4d28b', 1);
+    poly([[-1.35, 4.55], [-0.5, 4.55], [-0.5, 5.2], [-1.35, 5.2]], '#c18e47', 0.9);
+    stripe([[0.1, 4.3], [0.1, 6.6]], '#99713d', 0.95, 1.5);
+    ellipse(0, 7.8, 1.1, 1.28, '#edc195', 0.8);
+    ellipse(-1.08, 7.8, 0.23, 0.38, '#dba97e', 0.85);
+    ellipse(1.08, 7.8, 0.23, 0.38, '#dba97e', 0.85);
+    // White eyes, dark pupils, nose and a small smile survive a 768px downscale.
+    for (const side of [-1, 1]) {
+      ellipse(side * 0.44, 8, 0.23, 0.21, '#fff3d7', 1.65, null);
+      ellipse(side * 0.43, 7.98, 0.105, 0.15, '#274c45', 1.7, null);
+      stripe([[side * 0.2, 8.4], [side * 0.7, 8.35]], '#725c42', 1.7, 2);
+    }
+    poly([[-0.12, 7.95], [0.2, 7.65], [-0.1, 7.58]], '#cc9367', 1.75, null);
+    stripe([[-0.4, 7.34], [-0.08, 7.22], [0.32, 7.35]], '#82563c', 1.7, 2);
+    poly([[-1.4, 6.6], [0.1, 6.25], [1.45, 6.7], [1.25, 7.2], [0, 6.85], [-1.2, 7.2]], '#c9603e', 1.8);
+    poly([[0.9, 6.8], [1.5, 6.6], [1.25, 5.2], [0.65, 5.4]], '#db7950', 1.85);
+    ellipse(0, 8.95, 2.5, 0.4, '#527760', 1.8);
+    poly([[-1.45, 8.95], [1.45, 8.95], [1.22, 10.1], [0.65, 10.45], [-0.95, 10.3]], '#6b8b67', 0.95);
+    poly([[-1.4, 8.98], [1.4, 8.98], [1.35, 9.32], [-1.35, 9.32]], '#baa067', 1.65);
+    ellipse(0.8, 9.15, 0.2, 0.2, '#f6da8a', 1.8);
+    // A luminous, framed work lantern balances the timber above the other shoulder.
+    poly([[-2.8, 1.5], [-1.6, 1.5], [-1.6, 3], [-2.8, 3]], '#ffe1a0', 1.2);
+    for (const y of [1.5, 3]) poly([[-2.95, y], [-1.45, y], [-1.45, y + 0.2], [-2.95, y + 0.2]], '#395a4b', 1.3);
+    stripe([[-2.7, 3.2], [-2.7, 3.55], [-1.7, 3.55], [-1.7, 3.2]], '#395a4b', 1.3, 2);
   }
 }
